@@ -8,7 +8,7 @@ same assumptions:
   (`e^x = S_even + S_odd`, `e^-x = S_even - S_odd`), so the check obtains its exponential for
   one extra addition. Inputs are clipped to [-3, 3].
 * L2 normalization (vector length 128): check `sum_i y_i^2 = 1`.
-* Absolute checks: `|y/(1-y) - e^x| < 5e-3` (sigmoid), `5e-4` (tanh), `|sum y^2 - 1| < 1e-4` (L2).
+* Absolute checks: `|y/(1-y) - e^x| < 5e-3` (sigmoid), `|y - (1-e^{-2x})/(1+e^{-2x})| < 5e-4` (tanh, one division; `(a-1)/(a+1)` with `a = (1-y)/(1+y)` is identically `-y`), `|sum y^2 - 1| < 1e-4` (L2).
   The thresholds are about four times the largest fault-free residual in 32-bit float.
 * Input check: the clipped input used by the baseline is compared with an independent
   recomputation of `clip(x, -3, 3)`. The clamp runs before the cached terms are generated, so
@@ -22,9 +22,9 @@ same assumptions:
 | sigmoid | 12,097,600 | - | 493,066 | - |
 | sigmoid with MAED | 12,784,896 | 5.7 % | 515,117 | 4.5 % |
 | tanh | 12,381,248 | - | 494,066 | - |
-| tanh with MAED | 13,870,208 | 12.0 % | 536,615 | 8.6 % |
-| L2 norm (n = 128) | 28,039,232 | - | 1,700,024 | - |
-| L2 norm with MAED | 45,979,584 | 64.0 % | 2,280,532 | 34.1 % |
+| tanh with MAED | 13,122,240 | 6.0 % | 516,617 | 4.6 % |
+| L2 norm (n = 128) | 28,039,104 | - | 1,700,024 | - |
+| L2 norm with MAED | 45,979,520 | 64.0 % | 2,280,532 | 34.1 % |
 
 No false alarm occurs on either platform.
 

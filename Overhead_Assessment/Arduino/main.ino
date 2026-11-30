@@ -6,7 +6,7 @@
  *      e^{x} = S_even + S_odd,  e^{-x} = S_even - S_odd,
  *    so the check obtains its exponential for one extra addition.
  *    Inputs are clipped to [-3, 3]; on the AVR, double is 32-bit. The checks are
- *    absolute: |y/(1-y) - e^x| < 5e-3 (sigmoid) and 5e-4 (tanh), plus an input check
+ *    absolute: |y/(1-y) - e^x| < 5e-3 (sigmoid) and |y - (1-e^{-2x})/(1+e^{-2x})| < 5e-4 (tanh), plus an input check
  *    (the clipped input is compared with an independent recomputation of clip(x)).
  *  - L2 normalization (n = 128): check sum_i y_i^2 = 1 with tolerance 1e-4.
  *  - Every result is written to a volatile sink: if results are discarded,
@@ -122,12 +122,12 @@ double tanh_error_detection(double input, ErrorCode *error_out){
 
     // Error detection started
     double exp_inv_value = S_even - S_odd;        // cached terms: one addition
-    double alpha = (1 - y) / (1 + y);
-    double left = (alpha - 1) / (alpha + 1);
-    double right = (exp_inv_value - 1) / (exp_inv_value + 1);
+    // h2(y) = (a-1)/(a+1) with a = (1-y)/(1+y) is identically -y: compare y directly with
+    // tanh recomputed from e^{-2x} = S_even - S_odd (one division)
+    double right = (1 - exp_inv_value) / (1 + exp_inv_value);
     int input_bad = (clipped_value != clip_by_value(input, -3, 3));   // input check
-    double epsilon = 0.0005;            // float32: absolute tolerance (worst fault-free residual 1.5e-4)
-    if (fabs(left - right) < epsilon && !input_bad) {
+    double epsilon = 0.0005;            // float32: absolute tolerance (worst fault-free residual 1.6e-4)
+    if (fabs(y - right) < epsilon && !input_bad) {
         *error_out = SUCCESS;
         return y;
     } else {

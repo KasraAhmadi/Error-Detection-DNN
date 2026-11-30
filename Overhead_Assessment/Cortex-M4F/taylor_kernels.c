@@ -7,7 +7,7 @@
  *   S_e = sum of even terms, S_o = sum of odd terms
  *   sigmoid:  y = 1 / (1 + (S_e - S_o))          check  |y/(1-y) - (S_e + S_o)| < 5e-3
  *   tanh(u):  terms of 2*u_c, E = S_e + S_o, t = (E-1)/(E+1)
- *             check |(a-1)/(a+1) - (I-1)/(I+1)| < 5e-4,  a = (1-t)/(1+t),  I = S_e - S_o
+ *             check |t - (1-I)/(1+I)| < 5e-4,  I = S_e - S_o  (h2(t) = -t, one division)
  *   GELU:     y = 0.5 v (1 + tanh(u)),  u = 0.797885 (v + 0.044715 v^3);  the check recovers
  *             t = 2y/v - 1 from the output, so it also covers the outer factor.
  *   input check: the core functions also return the clipped input x_c; the check recomputes
@@ -78,13 +78,14 @@ static inline int sig_bad(float y, float se, float so)
     return !(__builtin_fabsf(left - right) < EPS_SIG);  /* NaN -> detected */
 }
 
+/* h2(t) = (a-1)/(a+1) with a = (1-t)/(1+t) is identically -t, so the check compares t directly with
+ * tanh recomputed from the independent combination I = S_e - S_o = e^{-2u}: one division.
+ * (Comparing a with I in the exponential domain is ill-conditioned in float32: 1+t cancels near t=-1.) */
 static inline int tanh_bad(float t, float se, float so)
 {
-    float alpha = (1 - t) / (1 + t);
-    float left = (alpha - 1) / (alpha + 1);
     float i = se - so;                                 /* e^{-2u}: one addition */
-    float right = (i - 1) / (i + 1);
-    return !(__builtin_fabsf(left - right) < EPS_TANH);
+    float right = (1 - i) / (1 + i);                   /* tanh(u) from e^{-2u} */
+    return !(__builtin_fabsf(t - right) < EPS_TANH);
 }
 
 /* ---------------------------------------------------------------- MobileCLIP2 kernels */

@@ -77,7 +77,8 @@ double sigmoid_error_detection(double input, ErrorCode *error_out) {
     return y;
 }
 
-/* h2: alpha = (1 - y) / (1 + y) = e^{-2x}, compare (alpha-1)/(alpha+1) with (e^{-2x}-1)/(e^{-2x}+1) */
+/* h2: (a-1)/(a+1) with a = (1-y)/(1+y) is identically -y, so y is compared directly with tanh
+ * recomputed from e^{-2x} = S_even - S_odd: |y - (1-e^{-2x})/(1+e^{-2x})| < eps (one division) */
 double tanh_error_detection(double input, ErrorCode *error_out) {
     double xc = clip_by_value(input, -3, 3);
     if (fault == 2) xc = 3;                          /* clamp fault */
@@ -88,11 +89,9 @@ double tanh_error_detection(double input, ErrorCode *error_out) {
     if (fault == 1) y = -y;                          /* negation fault: y' = -y */
     /* error detection */
     double exp_inv_value = S_even - S_odd;           /* cached terms: one addition */
-    double alpha = (1 - y) / (1 + y);
-    double left = (alpha - 1) / (alpha + 1);
-    double right = (exp_inv_value - 1) / (exp_inv_value + 1);
+    double right = (1 - exp_inv_value) / (1 + exp_inv_value);
     int input_bad = (xc != clip_by_value(input, -3, 3));
-    *error_out = (fabs(left - right) < EPSILON_TANH && !input_bad) ? SUCCESS : ERROR;
+    *error_out = (fabs(y - right) < EPSILON_TANH && !input_bad) ? SUCCESS : ERROR;
     return y;
 }
 
